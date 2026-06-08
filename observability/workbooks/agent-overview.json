@@ -1,0 +1,439 @@
+{
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json",
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# 🤖 Azure AI Foundry Agent Observability\n\nComprehensive monitoring dashboard for AI agent traffic, performance, token usage, errors, and cost analysis.\n\n---"
+      },
+      "name": "header"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "p-timerange",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "type": 4,
+            "isRequired": true,
+            "typeSettings": {
+              "selectableValues": [
+                { "durationMs": 300000, "createdTime": "2024-01-01T00:00:00Z", "isInitialTime": false, "grain": 1, "useDashboardTimeRange": false },
+                { "durationMs": 900000 },
+                { "durationMs": 1800000 },
+                { "durationMs": 3600000 },
+                { "durationMs": 14400000 },
+                { "durationMs": 43200000 },
+                { "durationMs": 86400000 },
+                { "durationMs": 172800000 },
+                { "durationMs": 604800000 }
+              ],
+              "allowCustom": true
+            },
+            "value": { "durationMs": 86400000 },
+            "label": "Time Range"
+          },
+          {
+            "id": "p-scenario",
+            "version": "KqlParameterItem/1.0",
+            "name": "Scenario",
+            "type": 2,
+            "isRequired": false,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend Scenario = tostring(Properties.['scenario'])\n| where isnotempty(Scenario)\n| distinct Scenario\n| order by Scenario asc",
+            "typeSettings": {
+              "additionalResourceOptions": ["value::all"],
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.insights/components",
+            "label": "Scenario"
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 10,
+      "content": {
+        "version": "LinkItem/1.0",
+        "style": "tabs",
+        "links": [
+          { "id": "tab-overview", "cellValue": "selectedTab", "linkTarget": "parameter", "linkLabel": "📊 Overview", "subTarget": "overview", "style": "link" },
+          { "id": "tab-performance", "cellValue": "selectedTab", "linkTarget": "parameter", "linkLabel": "⚡ Performance", "subTarget": "performance", "style": "link" },
+          { "id": "tab-errors", "cellValue": "selectedTab", "linkTarget": "parameter", "linkLabel": "🚨 Errors & Security", "subTarget": "errors", "style": "link" },
+          { "id": "tab-cost", "cellValue": "selectedTab", "linkTarget": "parameter", "linkLabel": "💰 Cost Analysis", "subTarget": "cost", "style": "link" }
+        ]
+      },
+      "name": "tabs"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": 0,
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| summarize TotalRequests = count()",
+              "size": 4,
+              "title": "Total Requests",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": { "columnMatch": "TotalRequests", "formatter": 12, "formatOptions": { "palette": "auto" } },
+                "showBorder": true
+              }
+            },
+            "customWidth": "25",
+            "name": "kpi-total-requests"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend TotalTokens = toint(Properties.['gen_ai.usage.total_tokens'])\n| summarize TotalTokensUsed = sum(TotalTokens)",
+              "size": 4,
+              "title": "Total Tokens",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": { "columnMatch": "TotalTokensUsed", "formatter": 12, "formatOptions": { "palette": "auto" } },
+                "showBorder": true
+              }
+            },
+            "customWidth": "25",
+            "name": "kpi-total-tokens"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| summarize Total = count(), Errors = countif(Success == false)\n| extend ErrorRate = iff(Total == 0, 0.0, round(toreal(Errors) / toreal(Total) * 100, 2))\n| project ErrorRate",
+              "size": 4,
+              "title": "Error Rate (%)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": { "columnMatch": "ErrorRate", "formatter": 12, "formatOptions": { "palette": "redGreen" } },
+                "showBorder": true
+              }
+            },
+            "customWidth": "25",
+            "name": "kpi-error-rate"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| summarize AvgLatency = round(avg(DurationMs), 1)",
+              "size": 4,
+              "title": "Avg Latency (ms)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": { "columnMatch": "AvgLatency", "formatter": 12, "formatOptions": { "palette": "auto" } },
+                "showBorder": true
+              }
+            },
+            "customWidth": "25",
+            "name": "kpi-avg-latency"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| summarize Requests = count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Requests Over Time",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "xAxis": "TimeGenerated",
+                "yAxis": ["Requests"],
+                "seriesLabelSettings": [{ "seriesName": "Requests", "color": "blue" }]
+              }
+            },
+            "customWidth": "50",
+            "name": "overview-requests-time"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend Scenario = tostring(Properties.['scenario'])\n| extend TotalTokens = toint(Properties.['gen_ai.usage.total_tokens'])\n| where isnotempty(Scenario)\n| summarize Tokens = sum(TotalTokens) by Scenario\n| order by Tokens desc",
+              "size": 0,
+              "title": "Token Usage by Scenario",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "barchart",
+              "chartSettings": {
+                "xAxis": "Scenario",
+                "yAxis": ["Tokens"]
+              }
+            },
+            "customWidth": "50",
+            "name": "overview-tokens-scenario"
+          }
+        ]
+      },
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "overview"
+      },
+      "name": "group-overview"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": 0,
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| summarize P50 = percentile(DurationMs, 50), P95 = percentile(DurationMs, 95), P99 = percentile(DurationMs, 99) by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Latency Distribution (P50 / P95 / P99)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "seriesLabelSettings": [
+                  { "seriesName": "P50", "color": "green" },
+                  { "seriesName": "P95", "color": "orange" },
+                  { "seriesName": "P99", "color": "red" }
+                ]
+              }
+            },
+            "customWidth": "50",
+            "name": "perf-latency-distribution"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend PromptTokens = toint(Properties.['gen_ai.usage.prompt_tokens'])\n| extend CompletionTokens = toint(Properties.['gen_ai.usage.completion_tokens'])\n| summarize PromptTokens = sum(PromptTokens), CompletionTokens = sum(CompletionTokens) by bin(TimeGenerated, 5m)\n| extend PromptRatio = round(toreal(PromptTokens) / toreal(PromptTokens + CompletionTokens) * 100, 1)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Token Efficiency (Prompt vs Completion)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "seriesLabelSettings": [
+                  { "seriesName": "PromptTokens", "color": "blue" },
+                  { "seriesName": "CompletionTokens", "color": "orange" }
+                ]
+              }
+            },
+            "customWidth": "50",
+            "name": "perf-token-efficiency"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| where Success == true\n| extend Scenario = tostring(Properties.['scenario'])\n| extend TotalTokens = toint(Properties.['gen_ai.usage.total_tokens'])\n| project TimeGenerated, Scenario, DurationMs, TotalTokens, OperationId\n| order by DurationMs desc\n| take 20",
+              "size": 0,
+              "title": "Slowest Requests (Top 20)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table",
+              "gridSettings": {
+                "sortBy": [{ "itemKey": "DurationMs", "sortOrder": 2 }]
+              }
+            },
+            "name": "perf-slowest-requests"
+          }
+        ]
+      },
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "performance"
+      },
+      "name": "group-performance"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": 0,
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppExceptions\n| where AppRoleName == 'traffic-generator'\n| summarize ErrorCount = count() by bin(TimeGenerated, 5m), ExceptionType\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Error Timeline",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart"
+            },
+            "customWidth": "50",
+            "name": "errors-timeline"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppExceptions\n| where AppRoleName == 'traffic-generator'\n| summarize Count = count() by ExceptionType\n| order by Count desc",
+              "size": 0,
+              "title": "Error Type Breakdown",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "piechart"
+            },
+            "customWidth": "50",
+            "name": "errors-type-breakdown"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend FinishReason = tostring(Properties.['gen_ai.response.finish_reason'])\n| where FinishReason == 'content_filter'\n| summarize Violations = count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Content Filter Violations",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "seriesLabelSettings": [{ "seriesName": "Violations", "color": "redBright" }]
+              }
+            },
+            "customWidth": "50",
+            "name": "errors-content-filter"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppExceptions\n| where AppRoleName == 'traffic-generator'\n| project TimeGenerated, ExceptionType, OuterMessage, OperationName, OperationId\n| order by TimeGenerated desc\n| take 20",
+              "size": 0,
+              "title": "Error Details",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table",
+              "gridSettings": {
+                "sortBy": [{ "itemKey": "TimeGenerated", "sortOrder": 2 }]
+              }
+            },
+            "customWidth": "50",
+            "name": "errors-details-grid"
+          }
+        ]
+      },
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "errors"
+      },
+      "name": "group-errors"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": 0,
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend PromptTokens = toint(Properties.['gen_ai.usage.prompt_tokens'])\n| extend CompletionTokens = toint(Properties.['gen_ai.usage.completion_tokens'])\n| extend InputCost = toreal(PromptTokens) / 1000000.0 * 2.50\n| extend OutputCost = toreal(CompletionTokens) / 1000000.0 * 10.0\n| extend TotalCost = InputCost + OutputCost\n| summarize DailyInputCost = sum(InputCost), DailyOutputCost = sum(OutputCost), DailyTotalCost = sum(TotalCost) by bin(TimeGenerated, 1d)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Daily Cost Estimation (GPT-5.1: $2.50/1M input, $10/1M output)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "seriesLabelSettings": [
+                  { "seriesName": "DailyInputCost", "color": "blue", "label": "Input Cost" },
+                  { "seriesName": "DailyOutputCost", "color": "orange", "label": "Output Cost" },
+                  { "seriesName": "DailyTotalCost", "color": "redBright", "label": "Total Cost" }
+                ]
+              }
+            },
+            "customWidth": "50",
+            "name": "cost-daily"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend Scenario = tostring(Properties.['scenario'])\n| extend PromptTokens = toint(Properties.['gen_ai.usage.prompt_tokens'])\n| extend CompletionTokens = toint(Properties.['gen_ai.usage.completion_tokens'])\n| extend InputCost = toreal(PromptTokens) / 1000000.0 * 2.50\n| extend OutputCost = toreal(CompletionTokens) / 1000000.0 * 10.0\n| extend TotalCost = InputCost + OutputCost\n| where isnotempty(Scenario)\n| summarize InputCost = round(sum(InputCost), 6), OutputCost = round(sum(OutputCost), 6), TotalCost = round(sum(TotalCost), 6), TotalTokens = sum(toint(Properties.['gen_ai.usage.total_tokens'])) by Scenario\n| order by TotalCost desc",
+              "size": 0,
+              "title": "Cost by Scenario",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table",
+              "gridSettings": {
+                "formatters": [
+                  { "columnMatch": "InputCost", "formatter": 0, "numberFormat": { "unit": 0, "options": { "style": "currency", "currency": "USD" } } },
+                  { "columnMatch": "OutputCost", "formatter": 0, "numberFormat": { "unit": 0, "options": { "style": "currency", "currency": "USD" } } },
+                  { "columnMatch": "TotalCost", "formatter": 0, "numberFormat": { "unit": 0, "options": { "style": "currency", "currency": "USD" } } }
+                ],
+                "sortBy": [{ "itemKey": "TotalCost", "sortOrder": 2 }]
+              }
+            },
+            "customWidth": "50",
+            "name": "cost-by-scenario"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "AppDependencies\n| where AppRoleName == 'traffic-generator'\n| where Name == 'chat-completion'\n| extend PromptTokens = toint(Properties.['gen_ai.usage.prompt_tokens'])\n| extend CompletionTokens = toint(Properties.['gen_ai.usage.completion_tokens'])\n| extend TotalTokens = toint(Properties.['gen_ai.usage.total_tokens'])\n| summarize PromptTokens = sum(PromptTokens), CompletionTokens = sum(CompletionTokens), TotalTokens = sum(TotalTokens) by bin(TimeGenerated, 1h)\n| order by TimeGenerated asc",
+              "size": 0,
+              "title": "Token Usage Trend (Hourly)",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "timechart",
+              "chartSettings": {
+                "seriesLabelSettings": [
+                  { "seriesName": "PromptTokens", "color": "blue" },
+                  { "seriesName": "CompletionTokens", "color": "orange" },
+                  { "seriesName": "TotalTokens", "color": "green" }
+                ]
+              }
+            },
+            "name": "cost-token-trend"
+          }
+        ]
+      },
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "cost"
+      },
+      "name": "group-cost"
+    }
+  ],
+  "fallbackResourceIds": [
+    "/subscriptions/07afa51f-f91c-499f-8744-1d6cfc340a77/resourceGroups/rg-foundry-agents-obs/providers/microsoft.insights/components/kateagentobs-law"
+  ],
+  "styleSettings": {},
+  "defaultResourceIds": [
+    "/subscriptions/07afa51f-f91c-499f-8744-1d6cfc340a77/resourceGroups/rg-foundry-agents-obs/providers/microsoft.insights/components/kateagentobs-law"
+  ]
+}

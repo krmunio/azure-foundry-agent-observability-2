@@ -1,0 +1,10 @@
+# Agent Dependencies
+azure-identity>=1.17.0
+azure-ai-projects>=1.0.0
+azure-monitor-opentelemetry-exporter>=1.0.0b30
+opentelemetry-api>=1.29.0
+opentelemetry-sdk>=1.29.0
+opentelemetry-instrumentation-requests>=0.50b0
+opentelemetry-instrumentation-openai-v2>=2.0b0
+agent-framework>=1.0.0
+python-dotenv>=1.0.0

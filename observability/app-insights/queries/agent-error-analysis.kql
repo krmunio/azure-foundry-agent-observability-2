@@ -1,0 +1,14 @@
+// 에이전트 예외 및 에러 분석
+exceptions
+| where timestamp > ago(7d)
+| extend 
+    agentId = tostring(customDimensions["agent.id"]),
+    agentRole = tostring(customDimensions["agent.role"]),
+    errorType = type,
+    errorMessage = outerMessage
+| summarize 
+    ErrorCount = count(),
+    UniqueErrors = dcount(errorMessage),
+    SampleMessages = make_set(errorMessage, 5)
+  by agentId, agentRole, errorType, bin(timestamp, 1d)
+| order by ErrorCount desc

@@ -1,0 +1,21 @@
+// 에이전트 E2E 트레이스 분석 (Application Insights)
+// 에이전트 실행 → 도구 호출 → LLM 호출 전체 흐름 추적
+dependencies
+| where timestamp > ago(24h)
+| where type has_any ("Azure.AI", "OpenAI", "HTTP")
+| extend 
+    operationName = name,
+    statusCode = resultCode,
+    durationMs = duration
+| join kind=inner (
+    requests 
+    | where timestamp > ago(24h)
+    | project operation_Id, requestName = name, requestDuration = duration
+) on operation_Id
+| summarize 
+    AvgAgentLatency = avg(requestDuration),
+    AvgLLMLatency = avg(durationMs),
+    TotalCalls = count(),
+    Errors = countif(toint(statusCode) >= 400)
+  by requestName, bin(timestamp, 1h)
+| render timechart

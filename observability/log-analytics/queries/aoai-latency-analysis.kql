@@ -1,0 +1,18 @@
+// Azure OpenAI 요청별 레이턴시 분석 (Diagnostic Logs)
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.COGNITIVESERVICES"
+| where Category == "RequestResponse"
+| extend model = tostring(properties_s["model"]),
+         statusCode = toint(resultSignature_s),
+         durationMs = DurationMs
+| summarize 
+    P50 = percentile(durationMs, 50),
+    P95 = percentile(durationMs, 95),
+    P99 = percentile(durationMs, 99),
+    AvgDuration = avg(durationMs),
+    RequestCount = count(),
+    ErrorCount = countif(statusCode >= 400)
+  by model, bin(TimeGenerated, 1h)
+| extend ErrorRate = round(100.0 * ErrorCount / RequestCount, 2)
+| order by TimeGenerated desc
+| render timechart

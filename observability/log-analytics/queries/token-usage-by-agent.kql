@@ -1,0 +1,17 @@
+// 에이전트별 토큰 사용량 (일별 추이)
+AppTraces
+| where TimeGenerated > ago(30d)
+| where Properties has "gen_ai.usage"
+| extend agentId = tostring(Properties["agent.id"]),
+         agentName = tostring(Properties["agent.name"]),
+         totalTokens = toint(Properties["gen_ai.usage.total_tokens"]),
+         promptTokens = toint(Properties["gen_ai.usage.prompt_tokens"]),
+         completionTokens = toint(Properties["gen_ai.usage.completion_tokens"])
+| summarize 
+    TotalTokens = sum(totalTokens),
+    PromptTokens = sum(promptTokens),
+    CompletionTokens = sum(completionTokens),
+    RunCount = count()
+  by agentName, bin(TimeGenerated, 1d)
+| order by TimeGenerated desc
+| render timechart

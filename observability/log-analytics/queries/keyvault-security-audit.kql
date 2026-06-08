@@ -1,0 +1,19 @@
+// Key Vault 보안 감사: 비정상 접근 패턴 감지
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.KEYVAULT"
+| where Category == "AuditEvent"
+| extend 
+    caller = identity_claim_upn_s,
+    operation = OperationName,
+    result = ResultType,
+    clientIP = CallerIPAddress,
+    secretName = id_s
+| where result != "Success" or operation has_any ("SecretGet", "SecretList", "KeyGet", "CertificateGet")
+| summarize 
+    TotalOps = count(),
+    FailedOps = countif(result != "Success"),
+    DistinctIPs = dcount(clientIP),
+    Operations = make_set(operation)
+  by caller, bin(TimeGenerated, 1h)
+| where FailedOps > 5 or DistinctIPs > 3
+| order by TimeGenerated desc

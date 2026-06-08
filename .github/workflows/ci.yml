@@ -1,0 +1,68 @@
+name: CI - Lint & Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agents/**'
+      - 'tests/**'
+      - 'Dockerfile'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r agents/common/requirements.txt
+          pip install ruff pytest
+
+      - name: Lint with Ruff
+        run: ruff check agents/ tests/
+
+      - name: Type check (basic)
+        run: ruff check --select=E,W,F agents/
+
+  test:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r agents/common/requirements.txt
+          pip install pytest
+
+      - name: Run tests
+        run: pytest tests/ -v
+        env:
+          APPLICATIONINSIGHTS_CONNECTION_STRING: "InstrumentationKey=test-key"
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image (single-agent)
+        run: docker build --target single-agent -t agent-obs-single:test .
+
+      - name: Build Docker image (multi-agent)
+        run: docker build --target multi-agent -t agent-obs-multi:test .
